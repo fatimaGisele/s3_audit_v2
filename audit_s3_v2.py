@@ -17,8 +17,18 @@ def public_access_block(name):
         return public_access_block["PublicAccessBlockConfiguration"]
     except ClientError:
         return None
+    
+def object_count(name):
+    total = 0
+    pag= s3.get_paginator("list_objects_v2")
+    
+    for p in pag.paginate(Bucket=name):
+        total +=p.get("KeyCount", 0)
 
-def ev_risk(v, pab):
+    return total
+
+
+def ev_risk(v, pab, oc):
     risk_score = 0
 
     if v != "Enabled":
@@ -29,7 +39,7 @@ def ev_risk(v, pab):
     elif not all(pab.values()):
         risk_score += 1
 
-    if risk_score >=2:
+    if risk_score >=2 or oc>=100:
         return "HIGH"
     elif risk_score == 1:
         return "MEDIUM"
@@ -43,9 +53,11 @@ def main():
     buckets = list_buckets()
     for b in buckets:
         name = b["Name"]
+        oc = object_count(name)
         v = versioning(name)
         pab = public_access_block(name)
-        risk = ev_risk(v, pab)
+        risk = ev_risk(v, pab, oc)
+        print(oc)
         print(f"bucket {name}")
         print(f"versioning {v}")
         print(f"public access {pab}")
